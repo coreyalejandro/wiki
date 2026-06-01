@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM Wiki — AI Safety & Constitutional Governance</title>
+<style>
+  :root {
+    --bg: #0d0d0f;
+    --surface: #141418;
+    --surface2: #1c1c22;
+    --border: #2a2a35;
+    --accent: #7c6af7;
+    --accent2: #5f9cf7;
+    --text: #e2e2ec;
+    --muted: #8888a0;
+    --green: #4ade80;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --tag-bg: #1e1e2e;
+    --tag-border: #3a3a55;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'SF Mono', 'Fira Code', monospace; font-size: 13px; line-height: 1.6; }
+
+  /* Layout */
+  .shell { display: flex; height: 100vh; overflow: hidden; }
+  .sidebar { width: 200px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; }
+  .main { flex: 1; overflow-y: auto; }
+
+  /* Sidebar */
+  .logo { padding: 20px 16px 12px; border-bottom: 1px solid var(--border); }
+  .logo-title { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; color: var(--accent); text-transform: uppercase; }
+  .logo-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .nav { padding: 8px 0; }
+  .nav-item { display: flex; align-items: center; gap: 8px; padding: 8px 16px; cursor: pointer; color: var(--muted); font-size: 12px; border-left: 2px solid transparent; transition: all 0.15s; }
+  .nav-item:hover { color: var(--text); background: var(--surface2); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(124,106,247,0.07); }
+  .nav-icon { width: 14px; text-align: center; }
+  .sidebar-stats { margin-top: auto; padding: 12px 16px; border-top: 1px solid var(--border); }
+  .stat-row { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); padding: 2px 0; }
+  .stat-row span:last-child { color: var(--text); }
+
+  /* Views */
+  .view { display: none; padding: 24px 28px; }
+  .view.active { display: block; }
+
+  /* Headers */
+  .view-header { margin-bottom: 24px; }
+  .view-title { font-size: 18px; font-weight: 600; color: var(--text); }
+  .view-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* Cards grid */
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-bottom: 28px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+  .card-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 6px; }
+  .card-value { font-size: 28px; font-weight: 700; color: var(--accent); }
+  .card-breakdown { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+  /* Tag cloud */
+  .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 12px; }
+  .tag-cloud { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+  .tag-pill { background: var(--tag-bg); border: 1px solid var(--tag-border); border-radius: 4px; padding: 3px 8px; font-size: 11px; cursor: pointer; color: var(--text); transition: all 0.15s; display: flex; align-items: center; gap: 5px; }
+  .tag-pill:hover { border-color: var(--accent); color: var(--accent); }
+  .tag-pill.active { background: rgba(124,106,247,0.15); border-color: var(--accent); color: var(--accent); }
+  .tag-count { font-size: 9px; color: var(--muted); }
+
+  /* Pages table */
+  .search-bar { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; color: var(--text); font-family: inherit; font-size: 12px; margin-bottom: 16px; outline: none; }
+  .search-bar:focus { border-color: var(--accent); }
+  .pages-table { width: 100%; border-collapse: collapse; }
+  .pages-table th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); padding: 6px 10px; border-bottom: 1px solid var(--border); font-weight: 500; }
+  .pages-table td { padding: 8px 10px; border-bottom: 1px solid rgba(42,42,53,0.5); vertical-align: top; }
+  .pages-table tr:hover td { background: var(--surface2); }
+  .pages-table tr.expanded td { background: var(--surface2); }
+  .page-title-link { color: var(--accent2); cursor: pointer; font-weight: 500; }
+  .page-title-link:hover { color: var(--accent); }
+  .type-badge { display: inline-block; font-size: 9px; padding: 1px 6px; border-radius: 3px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .type-entity { background: rgba(95,156,247,0.15); color: var(--accent2); }
+  .type-concept { background: rgba(124,106,247,0.15); color: var(--accent); }
+  .type-comparison { background: rgba(74,222,128,0.12); color: var(--green); }
+  .type-query { background: rgba(251,191,36,0.12); color: var(--amber); }
+  .conf-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+  .conf-high { background: var(--green); }
+  .conf-medium { background: var(--amber); }
+  .conf-low { background: var(--red); }
+  .inline-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+  .mini-tag { background: var(--tag-bg); border: 1px solid var(--tag-border); border-radius: 3px; padding: 1px 5px; font-size: 10px; color: var(--muted); }
+  .expand-row { background: var(--surface2); }
+  .expand-content { padding: 10px 16px 14px; font-size: 11px; color: var(--muted); }
+  .expand-links { margin-top: 6px; }
+  .expand-links a { color: var(--accent); cursor: pointer; margin-right: 10px; font-size: 11px; }
+
+  /* Graph */
+  #graph-svg { width: 100%; height: 520px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .graph-controls { display: flex; gap: 10px; margin-bottom: 12px; align-items: center; }
+  .graph-btn { background: var(--surface2); border: 1px solid var(--border); color: var(--muted); padding: 5px 12px; border-radius: 5px; font-size: 11px; cursor: pointer; font-family: inherit; }
+  .graph-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .graph-legend { display: flex; gap: 16px; font-size: 10px; color: var(--muted); margin-top: 10px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* Open questions */
+  .oq-list { display: flex; flex-direction: column; gap: 10px; }
+  .oq-card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; }
+  .oq-source { font-size: 10px; color: var(--accent); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .oq-text { font-size: 12px; color: var(--text); }
+
+  /* Log */
+  .log-entries { display: flex; flex-direction: column; gap: 6px; }
+  .log-entry { background: var(--surface); border: 1px solid var(--border); border-radius: 5px; padding: 10px 14px; font-size: 11px; }
+  .log-date { color: var(--accent); font-weight: 600; margin-right: 8px; }
+  .log-action { color: var(--green); margin-right: 6px; }
+  .log-subject { color: var(--text); }
+  .log-detail { color: var(--muted); margin-top: 4px; padding-left: 2px; }
+
+  /* Tooltip */
+  .tooltip { position: fixed; background: var(--surface2); border: 1px solid var(--border); border-radius: 5px; padding: 8px 10px; font-size: 11px; pointer-events: none; z-index: 999; max-width: 200px; display: none; }
+  .tooltip-title { font-weight: 600; color: var(--text); }
+  .tooltip-type { font-size: 9px; color: var(--muted); text-transform: uppercase; }
+  .tooltip-tags { font-size: 10px; color: var(--muted); margin-top: 3px; }
+  .tooltip-conf { font-size: 10px; margin-top: 3px; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="tooltip" id="tooltip">
+  <div class="tooltip-type" id="tt-type"></div>
+  <div class="tooltip-title" id="tt-title"></div>
+  <div class="tooltip-tags" id="tt-tags"></div>
+  <div class="tooltip-conf" id="tt-conf"></div>
+</div>
+
+<div class="shell">
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-title">LLM Wiki</div>
+      <div class="logo-sub">AI Safety &amp; Governance</div>
+    </div>
+    <nav class="nav">
+      <div class="nav-item active" data-view="overview">
+        <span class="nav-icon">◉</span> Overview
+      </div>
+      <div class="nav-item" data-view="pages">
+        <span class="nav-icon">≡</span> All Pages
+      </div>
+      <div class="nav-item" data-view="graph">
+        <span class="nav-icon">⬡</span> Graph
+      </div>
+      <div class="nav-item" data-view="questions">
+        <span class="nav-icon">?</span> Open Questions
+      </div>
+      <div class="nav-item" data-view="log">
+        <span class="nav-icon">↳</span> Log
+      </div>
+    </nav>
+    <div class="sidebar-stats">
+      <div class="stat-row"><span>Pages</span><span id="stat-pages">—</span></div>
+      <div class="stat-row"><span>Entities</span><span id="stat-entities">—</span></div>
+      <div class="stat-row"><span>Concepts</span><span id="stat-concepts">—</span></div>
+      <div class="stat-row"><span>Tags</span><span id="stat-tags">—</span></div>
+      <div class="stat-row"><span>Open Qs</span><span id="stat-oqs">—</span></div>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <!-- OVERVIEW -->
+    <div class="view active" id="view-overview">
+      <div class="view-header">
+        <div class="view-title">Overview</div>
+        <div class="view-sub">AI Safety · Constitutional Governance · Neurodivergent-Aware Systems</div>
+      </div>
+      <div class="cards" id="overview-cards"></div>
+      <div class="section-title">Tag Cloud <span style="font-size:9px;color:var(--muted);font-weight:normal">— click to filter pages</span></div>
+      <div class="tag-cloud" id="tag-cloud"></div>
+      <div class="section-title">Recent Activity</div>
+      <div id="recent-log"></div>
+    </div>
+
+    <!-- ALL PAGES -->
+    <div class="view" id="view-pages">
+      <div class="view-header">
+        <div class="view-title">All Pages</div>
+        <div class="view-sub" id="pages-sub">10 pages</div>
+      </div>
+      <input class="search-bar" id="search-input" placeholder="Search titles, tags, type..." />
+      <table class="pages-table" id="pages-table">
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Type</th>
+            <th>Confidence</th>
+            <th>Tags</th>
+            <th>Links</th>
+            <th>Updated</th>
+          </tr>
+        </thead>
+        <tbody id="pages-tbody"></tbody>
+      </table>
+    </div>
+
+    <!-- GRAPH -->
+    <div class="view" id="view-graph">
+      <div class="view-header">
+        <div class="view-title">Knowledge Graph</div>
+        <div class="view-sub">Hover nodes for details · Drag to reposition</div>
+      </div>
+      <div class="graph-controls">
+        <button class="graph-btn" id="graph-reset">Reset Layout</button>
+        <button class="graph-btn" id="graph-toggle-labels">Toggle Labels</button>
+      </div>
+      <svg id="graph-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="graph-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#5f9cf7"></div> Entity</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#7c6af7"></div> Concept</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#4ade80"></div> Comparison</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#fbbf24"></div> Query</div>
+      </div>
+    </div>
+
+    <!-- OPEN QUESTIONS -->
+    <div class="view" id="view-questions">
+      <div class="view-header">
+        <div class="view-title">Open Questions</div>
+        <div class="view-sub">Surfaced across all wiki pages</div>
+      </div>
+      <div class="oq-list" id="oq-list"></div>
+    </div>
+
+    <!-- LOG -->
+    <div class="view" id="view-log">
+      <div class="view-header">
+        <div class="view-title">Wiki Log</div>
+        <div class="view-sub">Chronological record of all actions</div>
+      </div>
+      <div class="log-entries" id="log-entries"></div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ── DATA ─────────────────────────────────────────────────────────────────────
+const PAGES = [{"slug": "anthropic", "type": "entity", "title": "Anthropic", "tags": ["lab", "alignment", "constitutional-ai", "oversight"], "confidence": "high", "updated": "2026-05-10", "created": "2026-05-10", "outlinks": ["corey-alejandro", "constitutional-ai", "alignment"], "open_questions": [], "contested": false, "inlinks": ["corey-alejandro", "constitutional-ai", "crsp-build-contracts", "alignment", "llm-wiki-pattern"]}, {"slug": "corey-alejandro", "type": "entity", "title": "Corey Alejandro", "tags": ["person", "governance", "agent", "research", "alignment"], "confidence": "high", "updated": "2026-05-10", "created": "2026-05-10", "outlinks": ["the-living-constitution", "professional-skeptic", "crsp-build-contracts", "anthropic", "alignment"], "open_questions": [], "contested": false, "inlinks": ["anthropic"]}, {"slug": "professional-skeptic", "type": "entity", "title": "Professional Skeptic", "tags": ["agent", "failure-detection", "governance", "oversight"], "confidence": "high", "updated": "2026-05-10", "created": "2026-05-10", "outlinks": ["the-living-constitution", "crsp-build-contracts", "contract-window"], "open_questions": ["Can the Skeptic be gamed by a sufficiently adversarial build plan?", "What constitutes sufficient evidence for a claim to pass skeptic review?", "Should the Skeptic be a separate model or a prompted Claude instance?"], "contested": false, "inlinks": ["corey-alejandro"]}, {"slug": "the-living-constitution", "type": "entity", "title": "The Living Constitution (TLC)", "tags": ["tlc", "governance", "constitutional-ai", "crsp"], "confidence": "high", "updated": "2026-05-10", "created": "2026-05-10", "outlinks": ["corey-alejandro", "crsp-build-contracts", "contract-window", "constitutional-ai"], "open_questions": ["How does TLC handle constitutional amendments when core values evolve?", "What is the minimal viable TLC deployment for a single-agent use case?"], "contested": false, "inlinks": ["corey-alejandro", "professional-skeptic"]}, {"slug": "agent-architecture", "type": "concept", "title": "Agent Architecture", "tags": ["agent", "multi-agent", "tool-use", "governance"], "confidence": "high", "updated": "2026-05-10", "created": "2026-05-10", "outlinks": ["contract-window", "crsp-build-contracts", "the-living-constitution", "alignment"], "open_questions": ["At what granularity should a Contract Window be defined for sub-agents?", "How do multi-agent trust hierarchies map to constitutional governance layers?", "What failure modes are unique to tool-calling agent architectures vs. direct LLM use?"], "contested": false, "inlinks": ["crsp-build-contracts", "contract-window"]}, {"slug": "alignment", "type": "concept", "title": "Alignment", "tags": ["alignment", "research", "governance", "controversy", "oversight", "constitutional-ai"], "confidence": "medium", "updated": "2026-05-10", "created": "2026-05-10", "outlinks": ["constitutional-ai", "anthropic", "the-living-constitution", "crsp-build-contracts", "contract-window"], "open_questions": [], "contested": false, "inlinks": ["anthropic", "corey-alejandro", "agent-architecture", "constitutional-ai", "crsp-build-contracts"]}, {"slug": "constitutional-ai", "type": "concept", "title": "Constitutional AI", "tags": ["constitutional-ai", "alignment", "research", "crsp"], "confidence": "high", "updated": "2026-05-10", "created": "2026-05-10", "outlinks": ["anthropic", "alignment", "the-living-constitution", "crsp-build-contracts"], "open_questions": [], "contested": false, "inlinks": ["anthropic", "the-living-constitution", "alignment", "crsp-build-contracts", "llm-wiki-pattern"]}, {"slug": "contract-window", "type": "concept", "title": "Contract Window", "tags": ["contract", "governance", "crsp", "tool-use", "agent"], "confidence": "high", "updated": "2026-05-10", "created": "2026-05-10", "outlinks": ["crsp-build-contracts", "the-living-constitution", "professional-skeptic", "agent-architecture", "alignment"], "open_questions": ["What happens when a Contract Window's exit conditions are ambiguous?", "Can a Contract Window be nested inside another Contract Window for sub-tasks?"], "contested": false, "inlinks": ["professional-skeptic", "the-living-constitution", "agent-architecture", "alignment", "crsp-build-contracts"]}, {"slug": "crsp-build-contracts", "type": "concept", "title": "C-RSP Build Contracts", "tags": ["crsp", "governance", "contract", "alignment", "agent"], "confidence": "high", "updated": "2026-05-10", "created": "2026-05-10", "outlinks": ["contract-window", "constitutional-ai", "alignment", "agent-architecture"], "open_questions": ["How does C-RSP handle partial completion — when some but not all verification gates pass?", "What is the minimum set of evidence types required for a C-RSP contract to be considered complete?"], "contested": false, "inlinks": ["corey-alejandro", "professional-skeptic", "the-living-constitution", "agent-architecture", "alignment", "constitutional-ai", "contract-window"]}, {"slug": "llm-wiki-pattern", "type": "concept", "title": "LLM Wiki Pattern", "tags": ["memory", "research", "tool-use", "agent"], "confidence": "high", "updated": "2026-05-10", "created": "2026-05-10", "outlinks": ["anthropic", "constitutional-ai", "contract-window"], "open_questions": [], "contested": false, "inlinks": []}];
+
+const TAG_COUNTS = {"lab": 1, "alignment": 6, "constitutional-ai": 4, "person": 2, "governance": 7, "agent": 5, "research": 3, "failure-detection": 1, "crsp": 4, "tool-use": 3, "tlc": 2, "multi-agent": 1, "memory": 2, "oversight": 2, "controversy": 1, "contract": 2, "evidence": 1};
+
+const LOG_RAW = `# Wiki Log\n\n> Chronological record of all wiki actions. Append-only.\n> Format: ## [YYYY-MM-DD] action | subject\n> Actions: ingest, update, query, lint, create, archive, delete\n> When this file exceeds 500 entries, rotate: rename to log-YYYY.md, start fresh.\n\n## [2026-05-10] create | Wiki initialized\n- Domain: AI Safety, Constitutional Governance, Neurodivergent-Aware Systems\n- Owner: Corey Alejandro\n- Structure created: SCHEMA.md, index.md, log.md\n- Seeded with 10 pages from project history (TLC, Professional Skeptic, C-RSP, alignment concepts)\n- HTML artifact dashboard created at artifacts/dashboard.html\n`;
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let activeView = 'overview';
+let activeTagFilter = null;
+let searchQuery = '';
+let showLabels = true;
+let graphNodes = [];
+let graphEdges = [];
+let dragging = null;
+let dragOffX = 0, dragOffY = 0;
+
+// ── NAV ───────────────────────────────────────────────────────────────────────
+document.querySelectorAll('.nav-item').forEach(el => {
+  el.addEventListener('click', () => {
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    el.classList.add('active');
+    activeView = el.dataset.view;
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('view-' + activeView).classList.add('active');
+    if (activeView === 'graph') renderGraph();
+  });
+});
+
+// ── OVERVIEW ─────────────────────────────────────────────────────────────────
+function renderOverview() {
+  const entities = PAGES.filter(p => p.type === 'entity').length;
+  const concepts = PAGES.filter(p => p.type === 'concept').length;
+  const totalOqs = PAGES.reduce((a, p) => a + p.open_questions.length, 0);
+  const totalTags = Object.keys(TAG_COUNTS).length;
+  const orphans = PAGES.filter(p => p.inlinks.length === 0).length;
+  const highConf = PAGES.filter(p => p.confidence === 'high').length;
+
+  document.getElementById('stat-pages').textContent = PAGES.length;
+  document.getElementById('stat-entities').textContent = entities;
+  document.getElementById('stat-concepts').textContent = concepts;
+  document.getElementById('stat-tags').textContent = totalTags;
+  document.getElementById('stat-oqs').textContent = totalOqs;
+
+  const cards = document.getElementById('overview-cards');
+  cards.innerHTML = `
+    <div class="card">
+      <div class="card-label">Total Pages</div>
+      <div class="card-value">${PAGES.length}</div>
+      <div class="card-breakdown">${entities} entities · ${concepts} concepts</div>
+    </div>
+    <div class="card">
+      <div class="card-label">High Confidence</div>
+      <div class="card-value" style="color:var(--green)">${highConf}</div>
+      <div class="card-breakdown">of ${PAGES.length} pages · ${PAGES.length - highConf} medium/low</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Open Questions</div>
+      <div class="card-value" style="color:var(--amber)">${totalOqs}</div>
+      <div class="card-breakdown">across ${PAGES.filter(p=>p.open_questions.length>0).length} pages</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Orphan Pages</div>
+      <div class="card-value" style="color:${orphans > 0 ? 'var(--amber)' : 'var(--green)'}">${orphans}</div>
+      <div class="card-breakdown">no inbound wikilinks</div>
+    </div>
+  `;
+
+  // Tag cloud
+  const cloud = document.getElementById('tag-cloud');
+  const maxCount = Math.max(...Object.values(TAG_COUNTS));
+  cloud.innerHTML = Object.entries(TAG_COUNTS)
+    .sort((a,b) => b[1]-a[1])
+    .map(([tag, count]) => {
+      const size = 10 + Math.round((count / maxCount) * 6);
+      return `<div class="tag-pill" data-tag="${tag}" style="font-size:${size}px">
+        ${tag} <span class="tag-count">${count}</span>
+      </div>`;
+    }).join('');
+  cloud.querySelectorAll('.tag-pill').forEach(el => {
+    el.addEventListener('click', () => {
+      const tag = el.dataset.tag;
+      if (activeTagFilter === tag) {
+        activeTagFilter = null;
+        el.classList.remove('active');
+      } else {
+        cloud.querySelectorAll('.tag-pill').forEach(p => p.classList.remove('active'));
+        el.classList.add('active');
+        activeTagFilter = tag;
+        // Switch to pages view with filter
+        document.querySelector('[data-view="pages"]').click();
+        document.getElementById('search-input').value = tag;
+        searchQuery = tag;
+        renderPagesTable();
+      }
+    });
+  });
+
+  // Recent log
+  const recent = document.getElementById('recent-log');
+  const entries = parseLogEntries(LOG_RAW).slice(0, 5);
+  recent.innerHTML = entries.length ? entries.map(renderLogEntry).join('') : '<div style="color:var(--muted);font-size:11px">No log entries yet.</div>';
+}
+
+// ── PAGES TABLE ───────────────────────────────────────────────────────────────
+function renderPagesTable() {
+  const q = searchQuery.toLowerCase();
+  const filtered = PAGES.filter(p => {
+    if (!q) return true;
+    return p.title.toLowerCase().includes(q) ||
+           p.type.includes(q) ||
+           p.tags.some(t => t.includes(q)) ||
+           p.slug.includes(q);
+  });
+  document.getElementById('pages-sub').textContent = `${filtered.length} of ${PAGES.length} pages`;
+  const tbody = document.getElementById('pages-tbody');
+  tbody.innerHTML = filtered.map(p => `
+    <tr class="page-row" data-slug="${p.slug}">
+      <td><span class="page-title-link" data-slug="${p.slug}">${p.title}</span></td>
+      <td><span class="type-badge type-${p.type}">${p.type}</span></td>
+      <td><span class="conf-dot conf-${p.confidence}"></span>${p.confidence}</td>
+      <td><div class="inline-tags">${p.tags.slice(0,3).map(t=>`<span class="mini-tag">${t}</span>`).join('')}${p.tags.length>3?`<span class="mini-tag">+${p.tags.length-3}</span>`:''}</div></td>
+      <td style="color:var(--muted)">${p.outlinks.length} out · ${p.inlinks.length} in</td>
+      <td style="color:var(--muted)">${p.updated}</td>
+    </tr>
+    <tr class="expand-row" id="expand-${p.slug}" style="display:none">
+      <td colspan="6">
+        <div class="expand-content">
+          <div class="expand-links">
+            <strong style="color:var(--muted)">Links out:</strong>
+            ${p.outlinks.map(l=>`<a onclick="jumpToPage('${l}')">${l}</a>`).join('') || '<span style="color:var(--muted)">none</span>'}
+          </div>
+          <div class="expand-links" style="margin-top:4px">
+            <strong style="color:var(--muted)">Links in:</strong>
+            ${p.inlinks.map(l=>`<a onclick="jumpToPage('${l}')">${l}</a>`).join('') || '<span style="color:var(--muted)">none</span>'}
+          </div>
+          ${p.open_questions.length ? `<div style="margin-top:8px;color:var(--amber);font-size:10px;text-transform:uppercase;letter-spacing:.08em">Open Questions</div>
+          ${p.open_questions.map(q=>`<div style="margin-top:4px;color:var(--text)">— ${q}</div>`).join('')}` : ''}
+        </div>
+      </td>
+    </tr>
+  `).join('');
+
+  tbody.querySelectorAll('.page-title-link').forEach(el => {
+    el.addEventListener('click', () => {
+      const slug = el.dataset.slug;
+      const expand = document.getElementById('expand-' + slug);
+      const row = expand.previousElementSibling;
+      const isOpen = expand.style.display !== 'none';
+      // Close all
+      document.querySelectorAll('.expand-row').forEach(r => r.style.display = 'none');
+      document.querySelectorAll('.page-row').forEach(r => r.classList.remove('expanded'));
+      if (!isOpen) {
+        expand.style.display = 'table-row';
+        row.classList.add('expanded');
+      }
+    });
+  });
+}
+
+function jumpToPage(slug) {
+  document.querySelector('[data-view="pages"]').click();
+  document.getElementById('search-input').value = slug;
+  searchQuery = slug;
+  renderPagesTable();
+}
+
+document.getElementById('search-input').addEventListener('input', e => {
+  searchQuery = e.target.value;
+  renderPagesTable();
+});
+
+// ── GRAPH ─────────────────────────────────────────────────────────────────────
+const TYPE_COLOR = { entity: '#5f9cf7', concept: '#7c6af7', comparison: '#4ade80', query: '#fbbf24' };
+
+function initGraphNodes(w, h) {
+  // Arrange in rough circle
+  graphNodes = PAGES.map((p, i) => {
+    const angle = (i / PAGES.length) * 2 * Math.PI;
+    const r = Math.min(w, h) * 0.32;
+    return {
+      slug: p.slug,
+      title: p.title,
+      type: p.type,
+      confidence: p.confidence,
+      tags: p.tags,
+      x: w/2 + r * Math.cos(angle),
+      y: h/2 + r * Math.sin(angle),
+      vx: 0, vy: 0,
+    };
+  });
+  graphEdges = [];
+  PAGES.forEach(p => {
+    p.outlinks.forEach(target => {
+      if (PAGES.find(q => q.slug === target)) {
+        graphEdges.push({ source: p.slug, target });
+      }
+    });
+  });
+}
+
+function renderGraph() {
+  const svg = document.getElementById('graph-svg');
+  const w = svg.clientWidth || 800;
+  const h = svg.clientHeight || 520;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  initGraphNodes(w, h);
+  drawGraph(w, h);
+}
+
+function drawGraph(w, h) {
+  const svg = document.getElementById('graph-svg');
+  svg.innerHTML = '';
+
+  // Defs
+  const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+  const marker = document.createElementNS('http://www.w3.org/2000/svg','marker');
+  marker.setAttribute('id','arrow'); marker.setAttribute('markerWidth','6'); marker.setAttribute('markerHeight','6');
+  marker.setAttribute('refX','5'); marker.setAttribute('refY','3'); marker.setAttribute('orient','auto');
+  const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('d','M0,0 L0,6 L6,3 z'); path.setAttribute('fill','#3a3a55');
+  marker.appendChild(path); defs.appendChild(marker); svg.appendChild(defs);
+
+  const nodeMap = {};
+  graphNodes.forEach(n => nodeMap[n.slug] = n);
+
+  // Draw edges
+  graphEdges.forEach(e => {
+    const s = nodeMap[e.source];
+    const t = nodeMap[e.target];
+    if (!s || !t) return;
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1', s.x); line.setAttribute('y1', s.y);
+    line.setAttribute('x2', t.x); line.setAttribute('y2', t.y);
+    line.setAttribute('stroke','#2a2a45'); line.setAttribute('stroke-width','1.2');
+    line.setAttribute('marker-end','url(#arrow)');
+    svg.appendChild(line);
+  });
+
+  // Draw nodes
+  graphNodes.forEach(n => {
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.setAttribute('transform',`translate(${n.x},${n.y})`);
+    g.style.cursor = 'grab';
+
+    const r = n.type === 'entity' ? 14 : 11;
+    const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circle.setAttribute('r', r);
+    circle.setAttribute('fill', TYPE_COLOR[n.type] || '#7c6af7');
+    circle.setAttribute('fill-opacity','0.85');
+    circle.setAttribute('stroke', n.confidence === 'high' ? '#ffffff22' : n.confidence === 'medium' ? '#fbbf2444' : '#f8717144');
+    circle.setAttribute('stroke-width','1.5');
+    g.appendChild(circle);
+
+    if (showLabels) {
+      const text = document.createElementNS('http://www.w3.org/2000/svg','text');
+      text.setAttribute('text-anchor','middle');
+      text.setAttribute('dy','24');
+      text.setAttribute('fill','#a0a0c0');
+      text.setAttribute('font-size','9');
+      text.setAttribute('font-family','SF Mono, monospace');
+      text.textContent = n.title.length > 18 ? n.title.slice(0,16)+'…' : n.title;
+      g.appendChild(text);
+    }
+
+    // Tooltip + drag
+    g.addEventListener('mouseenter', (ev) => {
+      const tt = document.getElementById('tooltip');
+      document.getElementById('tt-type').textContent = n.type.toUpperCase();
+      document.getElementById('tt-title').textContent = n.title;
+      document.getElementById('tt-tags').textContent = n.tags.slice(0,4).join(' · ');
+      document.getElementById('tt-conf').innerHTML = `<span class="conf-dot conf-${n.confidence}" style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px"></span>${n.confidence} confidence`;
+      tt.style.display = 'block';
+    });
+    g.addEventListener('mousemove', (ev) => {
+      const tt = document.getElementById('tooltip');
+      tt.style.left = (ev.clientX + 14) + 'px';
+      tt.style.top = (ev.clientY - 10) + 'px';
+    });
+    g.addEventListener('mouseleave', () => {
+      document.getElementById('tooltip').style.display = 'none';
+    });
+
+    // Drag
+    g.addEventListener('mousedown', (ev) => {
+      dragging = n;
+      const rect = svg.getBoundingClientRect();
+      const scaleX = (svg.viewBox.baseVal.width || w) / rect.width;
+      const scaleY = (svg.viewBox.baseVal.height || h) / rect.height;
+      dragOffX = (ev.clientX - rect.left) * scaleX - n.x;
+      dragOffY = (ev.clientY - rect.top) * scaleY - n.y;
+      g.style.cursor = 'grabbing';
+      ev.preventDefault();
+    });
+
+    svg.appendChild(g);
+  });
+
+  svg.addEventListener('mousemove', (ev) => {
+    if (!dragging) return;
+    const rect = svg.getBoundingClientRect();
+    const vb = svg.viewBox.baseVal;
+    const scaleX = (vb.width || w) / rect.width;
+    const scaleY = (vb.height || h) / rect.height;
+    dragging.x = (ev.clientX - rect.left) * scaleX - dragOffX;
+    dragging.y = (ev.clientY - rect.top) * scaleY - dragOffY;
+    drawGraph(vb.width || w, vb.height || h);
+  });
+  svg.addEventListener('mouseup', () => { dragging = null; });
+  svg.addEventListener('mouseleave', () => { dragging = null; });
+}
+
+document.getElementById('graph-reset').addEventListener('click', () => {
+  const svg = document.getElementById('graph-svg');
+  const w = svg.clientWidth || 800;
+  const h = svg.clientHeight || 520;
+  initGraphNodes(w, h);
+  drawGraph(w, h);
+});
+document.getElementById('graph-toggle-labels').addEventListener('click', () => {
+  showLabels = !showLabels;
+  const svg = document.getElementById('graph-svg');
+  const vb = svg.viewBox.baseVal;
+  drawGraph(vb.width || 800, vb.height || 520);
+});
+
+// ── OPEN QUESTIONS ────────────────────────────────────────────────────────────
+function renderOpenQuestions() {
+  const list = document.getElementById('oq-list');
+  const items = [];
+  PAGES.forEach(p => {
+    p.open_questions.forEach(q => items.push({ page: p.title, slug: p.slug, q }));
+  });
+  if (items.length === 0) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:12px">No open questions recorded yet.</div>';
+    return;
+  }
+  list.innerHTML = items.map(item => `
+    <div class="oq-card">
+      <div class="oq-source" onclick="jumpToPage('${item.slug}')" style="cursor:pointer">${item.page}</div>
+      <div class="oq-text">${item.q}</div>
+    </div>
+  `).join('');
+}
+
+// ── LOG ───────────────────────────────────────────────────────────────────────
+function parseLogEntries(raw) {
+  const entries = [];
+  const blocks = raw.split(/^## /m).filter(b => b.trim());
+  blocks.forEach(block => {
+    const lines = block.trim().split('\n');
+    const header = lines[0];
+    const match = header.match(/\[(\d{4}-\d{2}-\d{2})\]\s+(\w+)\s*\|\s*(.+)/);
+    if (match) {
+      entries.push({
+        date: match[1],
+        action: match[2],
+        subject: match[3],
+        details: lines.slice(1).filter(l => l.trim()).map(l => l.replace(/^-\s*/, '')),
+      });
+    }
+  });
+  return entries.reverse();
+}
+
+function renderLogEntry(e) {
+  return `<div class="log-entry">
+    <span class="log-date">${e.date}</span>
+    <span class="log-action">${e.action}</span>
+    <span class="log-subject">${e.subject}</span>
+    ${e.details.length ? `<div class="log-detail">${e.details.join('<br>')}</div>` : ''}
+  </div>`;
+}
+
+function renderLog() {
+  const entries = parseLogEntries(LOG_RAW);
+  document.getElementById('log-entries').innerHTML = entries.length
+    ? entries.map(renderLogEntry).join('')
+    : '<div style="color:var(--muted)">No log entries.</div>';
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+renderOverview();
+renderPagesTable();
+renderOpenQuestions();
+renderLog();
+</script>
+</body>
+</html>
